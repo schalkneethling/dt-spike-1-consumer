@@ -1,0 +1,18 @@
+# Spike #1: runs the root node24 action from the scratch repository as <owner>/<repo>@<sha>.
+# Before pushing, replace OWNER/SCRATCH_REPO and the forty zeros with the scratch repository
+# and the full commit SHA that contains action.yml and dist/index.js (see the owner steps).
+name: Runtime remote
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  remote-action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the scratch repository's root action
+        uses: schalkneethling/dt-spike-1@ad7b671347ae1aca864be3ff3796f20b9fbc8b35
