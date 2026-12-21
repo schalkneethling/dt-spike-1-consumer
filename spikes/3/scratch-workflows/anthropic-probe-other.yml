@@ -1,0 +1,62 @@
+# Anthropic probe other: same repository, different workflow file, so a
+# different workflow_ref. The rule must refuse its JWT with 401; the probe
+# makes no Messages call. Free.
+#
+# Copy to .github/workflows/ in the repository named in
+# docs/spikes/3-messages-tool-loop.md, "Owner steps", together with spikes/3/.
+# The job requests a GitHub OIDC token, so it needs "id-token: write"; the
+# runner then exposes ACTIONS_ID_TOKEN_REQUEST_URL and
+# ACTIONS_ID_TOKEN_REQUEST_TOKEN inside the job
+# (https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions).
+# The four federation IDs are repository variables, not secrets, because they
+# are not secret: the exchange trusts the GitHub-signed JWT, not these IDs.
+# Node 24 runs the probe directly; there is no install step.
+# Actions are pinned to the commit their release tag points at, looked up with
+# "gh api repos/<owner>/<repo>/git/ref/tags/<tag>" on 2026-12-16.
+name: Anthropic probe other
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so two dispatches never share the rule's quota or overwrite
+# each other's artifact.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # request the GitHub OIDC token the probe exchanges
+      contents: read # check out spikes/3/
+    # Above the refusal mode's worst-case duration (1 minute), with room for
+    # checkout, setup and upload.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Run the probe
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+        run: node spikes/3/probe.mjs --live --mode refusal --record-dir recordings
+      # Uploaded even when the probe fails, because a failed exchange is a
+      # result too. The recordings hold no token (spikes/3/recorder.mjs).
+      - name: Upload the recordings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: anthropic-probe-other-recordings
+          path: recordings
+          retention-days: 7

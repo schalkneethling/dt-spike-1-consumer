@@ -1,0 +1,9 @@
+{
+  "name": "fixture-session-app",
+  "private": true,
+  "type": "module",
+  "description": "Fixture project for the issue 3 probe. @fixture/tiny-serializer is a fictional package.",
+  "dependencies": {
+    "@fixture/tiny-serializer": "^2.4.1"
+  }
+}
